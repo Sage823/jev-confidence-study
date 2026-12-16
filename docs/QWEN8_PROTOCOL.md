@@ -82,7 +82,24 @@ total. The fixed sampling file has 10 calibration items and five reversal
 pairs per domain. A 20-generation run yields nested 5/10/20 budgets.
 
 The first expanded pass uses `--samples 0` with `data/qwen8-expanded/core-items.jsonl`
-for Qwen and the same core file for Laya. Report canonical multiclass Brier and
+for Qwen and the same core file for Laya.
+
+```bash
+python scripts/build_qwen_subset.py --expanded
+revision=b968826d9c46dd6066d109eabc6255188de91218
+python -m jevstudy run-qwen --input data/qwen8-expanded/core-items.jsonl \
+  --model-id Qwen/Qwen3-8B --revision "$revision" --samples 0 \
+  --out runs/qwen8-bf16-expanded
+python -m jevstudy run-laya --input data/qwen8-expanded/core-items.jsonl \
+  --revision ed6524f5ce8961e6b8dbd25004fa9b8ac8e80ec5 --device cpu \
+  --out runs/laya-qwen8-expanded
+python -m jevstudy analyze runs/qwen8-bf16-expanded --extra-runs runs/laya-qwen8-expanded \
+  --out experiments/qwen8-expanded/report.json --bootstrap-draws 200
+python scripts/render_laya_report.py experiments/qwen8-expanded/report.json \
+  --out experiments/qwen8-expanded --figures
+```
+
+Report canonical multiclass Brier and
 NLL before and after calibration, plus native-confidence AUROC and AURC. The
 paired accuracy difference and reversal agreement provide context for the
 confidence results. Report per-domain estimates first and equal-weight macro
