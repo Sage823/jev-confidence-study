@@ -25,7 +25,7 @@
 
 ```powershell
 $env:PYTHONPATH = "src"
-python -m jevstudy jev-payload path\to\one-item.json --model jev-1.13.0
+python -m jevstudy jev-payload path\to\one-item.json --model jev-1.14.0
 ```
 
 `jev-payload` 当前接受单个 JSON item 文件，而非 JSONL。检查请求中题目和选项无误后再调用 API。模型版本必须显式填写，便于复现实验；不要用会漂移的 `latest` alias 作为正式实验的默认选择。
@@ -37,10 +37,13 @@ python -m jevstudy jev-payload path\to\one-item.json --model jev-1.13.0
 ```powershell
 $env:TYPESAFE_API_KEY = "从 TypeSafe 控制台取得的 key"
 $env:PYTHONPATH = "src"
-python -m jevstudy run-jev --input data\items.jsonl --out runs\jev-pilot --model jev-1.13.0 --limit 2
+python -m jevstudy run-jev --input data\items.jsonl --out runs\jev-pilot `
+  --model jev-1.14.0 --limit 2 --input-usd-per-million 0.042 --output-usd-per-million 0
 ```
 
-`--limit 2` 适合第一轮真实 smoke run。确认 `predictions.jsonl` 与 `errors.jsonl` 后，再移除限制运行完整冻结文件。输出必须写入 `runs/` 下的新目录，程序拒绝覆盖其他位置。运行结果被 Git 忽略。
+`--limit 2` 适合第一轮真实 smoke run。输出必须写入 `runs/` 下的新目录，运行结果被 Git 忽略。示例价格来自 [TypeSafe 模型文档](https://docs.typesafe.ai/models)，用于估算而非对账。
+
+2026-12-16 的认证模型列表返回 `jev-latest` 和 `jev-preview`。直接请求固定版本 `jev-1.14.0` 成功，SciQ 四选一和 StrategyQA 二选一各有一条通过校验的结果。两条响应均回报 `jev-1.14.0`，共计 684 个输入 token。模型列表请求未返回可用于估算配额的响应头。组织配额由 TypeSafe 控制台提供。
 
 ## 输出与失败处理
 
@@ -52,7 +55,5 @@ python -m jevstudy run-jev --input data\items.jsonl --out runs\jev-pilot --model
 
 ## 当前边界
 
-- 这是 Jev 的 API 接入点，不是完整实验适配层。
-- 没有自动重试、并发调度或断点续跑；正式大规模运行前需解决中断后续跑和失败重试策略。
-- `jev-1.13.0` 是为匹配原 proposal 选择的版本。正式调用前需确认账号当前可用版本；将实际响应中的 `model` 字段作为运行证据。
-- Qwen3 的本地适配器在 `src/jevstudy/adapters/qwen_local.py`；本文件只说明 Jev。
+- 大规模调用前需解决中断后续跑及失败重试。单次请求超时后，先确认账单或请求状态，再决定是否补跑。
+- 正式比较应使用明确版本，并核对每条响应中的 `model` 字段。两题烟测只验证接口和输出契约。
