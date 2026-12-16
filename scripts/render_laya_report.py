@@ -109,7 +109,7 @@ def _bootstrap_rows(report: dict[str, Any]) -> list[dict[str, Any]]:
         group_ci = group.get("bootstrap_95pct", {}).get("ci_95_percentile", {})
         for metric, interval in group_ci.items():
             rows.append({
-                "domain": group["domain"], "kind": "group", "name": metric,
+                "model_id": group["model_id"], "domain": group["domain"], "kind": "group", "name": metric,
                 "estimate": group.get(metric),
                 "ci_low": interval[0] if interval else None,
                 "ci_high": interval[1] if interval else None,
@@ -129,7 +129,7 @@ def _bootstrap_rows(report: dict[str, Any]) -> list[dict[str, Any]]:
                 else:
                     estimate = signal.get(estimate_key)
                 rows.append({
-                    "domain": group["domain"], "kind": "signal",
+                    "model_id": group["model_id"], "domain": group["domain"], "kind": "signal",
                     "name": f"{signal_name}:{metric}", "estimate": estimate,
                     "ci_low": interval[0] if interval else None,
                     "ci_high": interval[1] if interval else None,
@@ -146,8 +146,6 @@ def _write_figures(report: dict[str, Any], output_dir: Path) -> None:
     groups = sorted(
         (group for group in report["groups"] if group["condition_id"] == "canonical_order"),
         key=lambda group: group["domain"])
-    domains = [group["domain"] for group in groups]
-
     figure, axes = plt.subplots(
         len(groups), 1, figsize=(7, max(3, 2.25 * len(groups))), constrained_layout=True)
     if len(groups) == 1:
@@ -156,15 +154,15 @@ def _write_figures(report: dict[str, Any], output_dir: Path) -> None:
         reliability = group["signals"]["native_probability"]["reliability_equal_width_10"]
         axis.plot([0, 1], [0, 1], linestyle="--", color="gray", linewidth=1, label="perfect")
         axis.plot([point["mean_confidence"] for point in reliability],
-                  [point["accuracy"] for point in reliability], marker="o", label="Laya")
-        axis.set_title(group["domain"])
+                  [point["accuracy"] for point in reliability], marker="o", label="observed")
+        axis.set_title(f"{group['domain']} · {group['model_id']}")
         axis.set_xlim(0, 1)
         axis.set_ylim(0, 1)
         axis.set_xlabel("mean confidence")
         axis.set_ylabel("accuracy")
         axis.grid(alpha=.2)
     axes[0].legend(loc="upper left")
-    figure.suptitle("Laya raw native-probability reliability (canonical order)")
+    figure.suptitle("Raw native-probability reliability (canonical order)")
     figure.savefig(output_dir / "reliability-native.png", dpi=160)
     plt.close(figure)
 
@@ -180,12 +178,12 @@ def _write_figures(report: dict[str, Any], output_dir: Path) -> None:
             points = group["signals"][signal_name]["risk_coverage"]
             axis.plot([point["coverage"] for point in points],
                       [point["risk"] for point in points], label=label)
-        axis.set_title(group["domain"])
+        axis.set_title(f"{group['domain']} · {group['model_id']}")
         axis.set_xlabel("coverage")
         axis.set_ylabel("selective risk")
         axis.grid(alpha=.2)
     axes[0].legend(loc="upper right")
-    figure.suptitle("Laya raw risk-coverage curves (canonical order)")
+    figure.suptitle("Raw risk-coverage curves (canonical order)")
     figure.savefig(output_dir / "risk-coverage.png", dpi=160)
     plt.close(figure)
 
@@ -222,7 +220,7 @@ def render(report_path: Path, output_dir: Path, *, figures: bool) -> None:
         "temperature", "multiclass_brier", "multiclass_nll", "binary_brier", "auroc", "aurc",
     ])
     _write_csv(output_dir / "bootstrap-95.csv", bootstrap, [
-        "domain", "kind", "name", "estimate", "ci_low", "ci_high"])
+        "model_id", "domain", "kind", "name", "estimate", "ci_low", "ci_high"])
     _write_csv(output_dir / "order-stability.csv", order, [
         "model_id", "domain", "n_paired_test_items",
         "canonical_vs_reversed_agreement",
@@ -233,14 +231,14 @@ def render(report_path: Path, output_dir: Path, *, figures: bool) -> None:
         "accuracy_delta_ci_low", "accuracy_delta_ci_high"])
 
     summary = [
-        f"# Automated Laya study tables",
+        "# Confidence study tables",
         "",
         f"Source kind: `{report['source_kind']}`",
         "",
         "## Canonical-order main results",
         "",
         _markdown_table(canonical, [
-            "domain", "n_test", "accuracy", "multiclass_brier",
+            "model_id", "domain", "n_test", "accuracy", "multiclass_brier", "multiclass_nll",
             "native_binary_brier", "native_auroc", "native_aurc",
             "native_aurc_improvement", "native_risk_at_80",
             "entropy_auroc", "entropy_aurc", "entropy_aurc_improvement",
@@ -249,7 +247,7 @@ def render(report_path: Path, output_dir: Path, *, figures: bool) -> None:
         "## Canonical-versus-reversed order",
         "",
         _markdown_table(report["order_stability"], [
-            "domain", "n_paired_test_items", "canonical_vs_reversed_agreement",
+            "model_id", "domain", "n_paired_test_items", "canonical_vs_reversed_agreement",
             "mean_abs_fixed_option_probability_change",
             "canonical_minus_reversed_accuracy",
         ]),

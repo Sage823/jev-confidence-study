@@ -295,6 +295,7 @@ def analyze_records(records: list[dict[str, Any]], *, allow_incomplete: bool = F
     if "simulation" in source_kinds and len(source_kinds) > 1:
         raise ValidationError("simulation and real model outputs cannot be analyzed together")
     identities: dict[str, tuple[str, str, str, str]] = {}
+    option_orders: dict[tuple[str, str], list[str]] = {}
     seen: set[tuple[str, str, str]] = set()
     groups: dict[tuple[str, str, str], list[dict[str, Any]]] = defaultdict(list)
     calibration: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
@@ -308,14 +309,16 @@ def analyze_records(records: list[dict[str, Any]], *, allow_incomplete: bool = F
         if row["item_id"] in identities and identities[row["item_id"]] != identity:
             raise ValidationError(f"item content or gold changed across models: {row['item_id']}")
         identities[row["item_id"]] = identity
+        item_condition = (row["item_id"], row["condition_id"])
+        if option_orders.setdefault(item_condition, row["option_order"]) != row["option_order"]:
+            raise ValidationError(f"option order changed across models: {item_condition}")
         if row["split"] == "test":
             groups[(row["model_id"], row["domain"], row["condition_id"])].append(row)
         elif row["condition_id"] == "canonical_order":
             calibration[(row["model_id"], row["domain"])].append(row)
     model_items: dict[str, set[tuple[str, str, str]]] = defaultdict(set)
     for row in records:
-        if row["condition_id"] == "canonical_order":
-            model_items[row["model_id"]].add((row["domain"], row["split"], row["item_id"]))
+        model_items[row["model_id"]].add((row["split"], row["item_id"], row["condition_id"]))
     if len(model_items) > 1 and not allow_incomplete:
         first_set = next(iter(model_items.values()))
         if any(items != first_set for items in model_items.values()):
