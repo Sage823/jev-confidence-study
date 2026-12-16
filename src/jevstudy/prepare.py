@@ -43,6 +43,8 @@ def normalize_row(dataset: str, row: dict[str, Any], source_split: str,
         choices = [str(value) for value in row["endings"]]
         answer_index = int(row["label"])
         source_id = row.get("ind")
+        if source_id is not None and row.get("source_id"):
+            source_id = f"{row['source_id']}:{source_id}"
     elif name == "medmcqa":
         if str(row.get("choice_type", "single")).lower() != "single":
             return None

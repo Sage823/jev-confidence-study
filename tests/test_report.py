@@ -65,6 +65,20 @@ class ReportTests(unittest.TestCase):
         report = analyze_records(incomplete, allow_incomplete=True)
         self.assertEqual(report["alignment"], "incomplete")
 
+    def test_bootstrap_and_confidence_free_baseline_are_reported(self):
+        report = analyze_records(
+            generate_records(seed=22, items_per_domain=8), bootstrap_draws=20)
+        group = next(row for row in report["groups"]
+                     if row["condition_id"] == "canonical_order")
+        signal = group["signals"]["native_probability"]
+
+        self.assertEqual(group["bootstrap_95pct"]["draws"], 20)
+        self.assertEqual(signal["bootstrap_95pct"]["draws"], 20)
+        self.assertAlmostEqual(
+            signal["aurc_improvement_over_random"],
+            signal["aurc_random_baseline"] - signal["aurc_lower_is_better"])
+        self.assertIn("bootstrap_95pct", report["order_stability"][0])
+
 
 if __name__ == "__main__":
     unittest.main()

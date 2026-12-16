@@ -61,6 +61,16 @@ class PreparationAndQwenTests(unittest.TestCase):
             self.assertEqual(item["option_order"], list(reversed(canonical[item["item_id"]]["option_order"])))
             self.assertEqual(item["gold_key"], canonical[item["item_id"]]["gold_key"])
 
+    def test_hellaswag_identity_includes_source_video(self):
+        first = {"ctx": "A story", "endings": ["a", "b", "c", "d"],
+                 "label": "0", "source_id": "video-1", "ind": 2}
+        second = {**first, "source_id": "video-2"}
+
+        first_id = normalize_row("hellaswag", first, "validation", 0, 1)["item_id"]
+        second_id = normalize_row("hellaswag", second, "validation", 1, 1)["item_id"]
+
+        self.assertNotEqual(first_id, second_id)
+
     def test_qwen_keeps_base_answer_and_separates_samples(self):
         item = normalize_row("strategyqa", {"question": "Can fish fly?", "answer": False}, "test", 0, 1)
         item["split"] = "test"

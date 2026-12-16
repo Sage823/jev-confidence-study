@@ -4,13 +4,16 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "jev-confidence-study"
-version = "0.1.0"
-description = "Frozen-input Jev and Qwen confidence-signal study"
+version = "0.2.0"
+description = "Frozen-input Laya, Jev and Qwen confidence-signal study"
 requires-python = ">=3.11"
 dependencies = []
 
 [project.optional-dependencies]
 qwen = ["torch>=2.5", "transformers>=4.51", "accelerate>=1.0"]
+laya = ["laya==0.6.0"]
+data = ["huggingface_hub==2.7.0", "pyarrow==26.0.1"]
+analysis = ["matplotlib>=3.8"]
 
 [tool.setuptools]
 package-dir = {"" = "src"}

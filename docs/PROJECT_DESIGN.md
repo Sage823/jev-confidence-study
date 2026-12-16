@@ -1,4 +1,9 @@
-# Experiment protocol
+# Experiment protocol (original model-family design)
+
+> The frozen Laya-first protocol that was actually run is in
+> [`LAYA_STUDY_PROTOCOL.md`](LAYA_STUDY_PROTOCOL.md). The final submitted
+> proposal uses 1,400 calibration / 4,500 test items; references below to
+> 900 / 3,000 are superseded historical scaffold choices.
 
 Source: `../proposal/proposal_v2.tex`. Engineering reference: [Rafe & Das repository](https://github.com/pozapas/system-one-models-survey). We use its frozen-input/manifest and append-only JSONL patterns; our implementation is independent.
 
