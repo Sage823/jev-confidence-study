@@ -52,6 +52,10 @@ use thinking mode, temperature 0.6, top-p 0.95, top-k 20, and a 512-token cap.
 The seed is derived from 4901 and the original item ID, plus the sample
 index. The canonical and reversed copies therefore share random seeds. Parsing
 requires a final option marker in the answer after any thinking trace.
+The pilot audit reports invalid draws at and below the token cap. Its post-hoc
+Markdown check counts how many additional draws would parse after stripping
+bold formatting from the final option letter. The primary parser and counts
+retain the original output contract.
 
 For a repeat check, rerun the same command using a fixed subset of unchanged
 pilot rows and the same diagnostic flags. Then pass its directory as
