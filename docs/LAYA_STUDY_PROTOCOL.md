@@ -79,3 +79,8 @@ and equal-frequency bins.
 - Full analysis uses 200 bootstrap draws rather than 1,000 to keep the pure
   Python implementation practical; the first 1,000-draw attempt was
   interrupted before writing and did not alter predictions.
+- `analyze --exclude-truncated` now provides the documented no-truncation
+  sensitivity through a tested, reproducible CLI path.
+- The calibration-size script now selects its 80\% operating threshold from
+  calibration scores and reports actual held-out coverage; it never derives the
+  threshold from held-out test scores.

@@ -65,6 +65,15 @@ class ReportTests(unittest.TestCase):
         report = analyze_records(incomplete, allow_incomplete=True)
         self.assertEqual(report["alignment"], "incomplete")
 
+    def test_reversed_items_and_visible_order_must_match_across_models(self):
+        records = generate_records(seed=18, items_per_domain=8)
+        reversed_row = next(row for row in records if row["condition_id"] == "reversed_order")
+        with self.assertRaisesRegex(ValidationError, "item sets differ"):
+            analyze_records([row for row in records if row is not reversed_row])
+        reversed_row["option_order"].reverse()
+        with self.assertRaisesRegex(ValidationError, "option order changed"):
+            analyze_records(records)
+
     def test_bootstrap_and_confidence_free_baseline_are_reported(self):
         report = analyze_records(
             generate_records(seed=22, items_per_domain=8), bootstrap_draws=20)
@@ -78,6 +87,18 @@ class ReportTests(unittest.TestCase):
             signal["aurc_improvement_over_random"],
             signal["aurc_random_baseline"] - signal["aurc_lower_is_better"])
         self.assertIn("bootstrap_95pct", report["order_stability"][0])
+
+    def test_truncated_sensitivity_filter_is_explicit_and_reproducible(self):
+        records = generate_records(seed=25, items_per_domain=8)
+        truncated = next(row for row in records
+                         if row["split"] == "test"
+                         and row["condition_id"] == "canonical_order")
+        truncated["truncated"] = True
+        report = analyze_records(records, exclude_truncated=True, allow_incomplete=True)
+
+        self.assertEqual(report["analysis_filter"]["input_record_count"], len(records))
+        self.assertEqual(report["analysis_filter"]["analyzed_record_count"], len(records) - 1)
+        self.assertEqual(report["analysis_filter"]["excluded_truncated"], 1)
 
 
 if __name__ == "__main__":
