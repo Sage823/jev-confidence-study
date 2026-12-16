@@ -124,7 +124,7 @@ The original Jev HTTP and local Qwen adapters remain available:
 
 ```powershell
 python -m jevstudy run-jev --input data\all\items.jsonl `
-  --out runs\jev-pilot --model jev-1.13.0 --limit 2
+  --out runs\jev-pilot --model jev-1.14.0 --limit 2
 python -m jevstudy run-qwen --input data\all\items.jsonl `
   --out runs\qwen8-pilot --model-id Qwen/Qwen3-8B `
   --revision MODEL_COMMIT --samples 5 --limit 2
