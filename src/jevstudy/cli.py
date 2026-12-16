@@ -11,6 +11,8 @@ from pathlib import Path
 
 from . import __version__
 from .adapters.jev_api import build_choice_payload, run_one
+from .adapters.laya_local import DEFAULT_MODEL_ID as DEFAULT_LAYA_MODEL_ID
+from .adapters.laya_local import LocalLayaEngine, run_one_laya
 from .adapters.qwen_local import TransformersQwenEngine, run_one_qwen
 from .prepare import DATASET_URLS, combine_frozen, freeze_dataset, validate_items, write_frozen
 from .report import analyze_records, write_report
@@ -57,6 +59,14 @@ def main(argv: list[str] | None = None) -> int:
     run_qwen.add_argument("--max-sample-tokens", type=int, default=512)
     run_qwen.add_argument("--limit", type=int)
     run_qwen.add_argument("--gpu-usd-per-hour", type=float)
+    run_laya = subparsers.add_parser("run-laya", help="run a pinned local Laya checkpoint")
+    run_laya.add_argument("--input", type=Path, required=True)
+    run_laya.add_argument("--out", type=Path, required=True)
+    run_laya.add_argument("--model-id", choices=(DEFAULT_LAYA_MODEL_ID,),
+                          default=DEFAULT_LAYA_MODEL_ID)
+    run_laya.add_argument("--revision", required=True, help="pin a Hugging Face commit revision")
+    run_laya.add_argument("--device", choices=("cpu", "cuda"), default="cpu")
+    run_laya.add_argument("--limit", type=int)
     prepare = subparsers.add_parser("prepare", help="freeze locally supplied benchmark rows")
     prepare.add_argument("--dataset", choices=sorted(DATASET_URLS), required=True)
     prepare.add_argument("--calibration-source", type=Path, required=True)
@@ -76,7 +86,7 @@ def main(argv: list[str] | None = None) -> int:
     combine.add_argument("--inputs", type=Path, nargs="+", required=True)
     combine.add_argument("--out", type=Path, required=True)
     combine.add_argument("--protocol-totals", action="store_true",
-                         help="require five domains and 900 calibration / 3000 canonical test items")
+                        help="require five domains and 1400 calibration / 4500 canonical test items")
     args = parser.parse_args(argv)
 
     if args.command in {"prepare", "combine"}:
@@ -111,9 +121,9 @@ def main(argv: list[str] | None = None) -> int:
                                             and item["condition_id"] == "reversed_order" for item in items)
                                 for domain in DATASET_URLS}
                 if (set(item["domain"] for item in items) != set(DATASET_URLS)
-                        or calibration_count != 900 or test_count != 3000
+                        or calibration_count != 1400 or test_count != 4500
                         or any(count != 200 for count in order_counts.values())):
-                    parser.error("protocol requires five domains, 900 calibration, 3000 canonical test, and 200 order items per domain")
+                    parser.error("protocol requires five domains, 1400 calibration, 4500 canonical test, and 200 order items per domain")
             manifest = {"source_item_files": [{"name": path.name,
                         "sha256": hashlib.sha256(path.read_bytes()).hexdigest()} for path in args.inputs],
                         "datasets": sorted({item["domain"] for item in items}),
@@ -152,7 +162,7 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(build_choice_payload(item, args.model), ensure_ascii=False, indent=2))
         return 0
 
-    if args.command in {"run-jev", "run-qwen"}:
+    if args.command in {"run-jev", "run-qwen", "run-laya"}:
         output_path = args.out.resolve()
         run_root = Path("runs").resolve()
         if output_path == run_root or not output_path.is_relative_to(run_root) or output_path.exists():
@@ -178,7 +188,7 @@ def main(argv: list[str] | None = None) -> int:
                              "retries": 0, "input_usd_per_million": rates[0],
                              "output_usd_per_million": rates[1]}
             infer = lambda item, run_id: run_one(item, args.model, run_id)
-        else:
+        elif args.command == "run-qwen":
             if args.max_sample_tokens < 1:
                 parser.error("--max-sample-tokens must be positive")
             if args.gpu_usd_per_hour is not None and args.gpu_usd_per_hour < 0:
@@ -196,6 +206,21 @@ def main(argv: list[str] | None = None) -> int:
                 return run_one_qwen(item, engine, run_id, sample_count=args.samples,
                                     self_report=not args.no_self_report, seed=item_seed,
                                     max_sample_tokens=args.max_sample_tokens)
+        else:
+            engine = LocalLayaEngine(
+                args.model_id, revision=args.revision, device=args.device)
+            model_name = f"laya:{args.model_id}"
+            configuration = {
+                "model": args.model_id,
+                "revision": args.revision,
+                "device": args.device,
+                "runtime_versions": engine.runtime_versions,
+                "load_warnings": engine.load_warnings,
+                "checkpoint_config": engine.checkpoint_config,
+            }
+
+            def infer(item, run_id):
+                return run_one_laya(item, engine, run_id)
         metadata = run_items(items, args.out, model_name=model_name,
                              configuration=configuration, infer=infer,
                              input_hash=hashlib.sha256(args.input.read_bytes()).hexdigest())

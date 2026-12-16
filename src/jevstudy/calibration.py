@@ -39,7 +39,7 @@ def apply_scalar_logistic(value: float, params: dict[str, float]) -> float:
 
 
 def fit_temperature(rows: list[dict[str, Any]], min_t: float = 0.25,
-                    max_t: float = 4.0, steps: int = 300) -> float:
+                    max_t: float = 16.0, steps: int = 300) -> float:
     if not rows or any(row["split"] != "calibration" for row in rows):
         raise ValueError("fit_temperature accepts calibration rows only")
     gold = [row["gold_key"] for row in rows]

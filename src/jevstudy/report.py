@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import math
 import random
+import hashlib
 from collections import defaultdict
 from itertools import combinations
 from pathlib import Path
@@ -34,13 +35,106 @@ def _score_stats(scores: list[float], labels: list[int]) -> dict[str, Any]:
             reliability.append({"bin": bin_index, "n": len(selected),
                                 "mean_confidence": sum(scores[i] for i in selected) / len(selected),
                                 "accuracy": sum(labels[i] for i in selected) / len(selected)})
+    random_baseline = 1 - sum(labels) / len(labels)
+    observed_aurc = aurc(scores, labels)
     return {"binary_brier": sum((score - label) ** 2 for score, label in zip(scores, labels)) / len(scores),
             "auroc_correct_positive": _finite(auroc(scores, labels)),
-            "aurc_lower_is_better": aurc(scores, labels), "ece": bins,
+            "aurc_lower_is_better": observed_aurc,
+            "aurc_random_baseline": random_baseline,
+            "aurc_improvement_over_random": random_baseline - observed_aurc,
+            "ece": bins,
             "risk_at_80pct_coverage": risk_at_coverage(scores, labels, 0.8),
             "reliability_equal_width_10": reliability,
             "risk_coverage": [{"coverage": coverage, "risk": risk}
                               for coverage, risk in risk_coverage(scores, labels)]}
+
+
+def _percentile(values: list[float], fraction: float) -> float | None:
+    if not values:
+        return None
+    ordered = sorted(values)
+    return ordered[min(len(ordered) - 1, max(0, int(fraction * len(ordered))))]
+
+
+def _ci_95(values: list[float]) -> list[float | None] | None:
+    if not values:
+        return None
+    return [_percentile(values, 0.025), _percentile(values, 0.975)]
+
+
+def _bootstrap_group_metrics(rows: list[dict[str, Any]], draws: int,
+                             seed: int = 4901) -> dict[str, Any]:
+    if draws <= 0 or not rows:
+        return {}
+    rng = random.Random(seed)
+    values: dict[str, list[float]] = {
+        "accuracy": [], "multiclass_brier": [], "multiclass_nll": []}
+    for _ in range(draws):
+        sample = [rows[rng.randrange(len(rows))] for _ in rows]
+        labels = [int(row["answer_key"] == row["gold_key"]) for row in sample]
+        probabilities = [row["option_probabilities"] for row in sample]
+        gold = [row["gold_key"] for row in sample]
+        values["accuracy"].append(accuracy(labels))
+        values["multiclass_brier"].append(brier_multiclass(probabilities, gold))
+        values["multiclass_nll"].append(nll(probabilities, gold))
+    return {"draws": draws, "seed": seed,
+            "ci_95_percentile": {name: _ci_95(items) for name, items in values.items()}}
+
+
+def _bootstrap_signal_metrics(scores: list[float], labels: list[int], draws: int,
+                              seed: int = 4901) -> dict[str, Any]:
+    if draws <= 0 or not scores:
+        return {}
+    rng = random.Random(seed)
+    values: dict[str, list[float]] = {
+        "binary_brier": [], "auroc": [], "aurc": [], "risk_at_80pct_coverage": [],
+        "ece_equal_width_10": []}
+    for _ in range(draws):
+        indices = [rng.randrange(len(labels)) for _ in labels]
+        sample_scores = [scores[index] for index in indices]
+        sample_labels = [labels[index] for index in indices]
+        current = {
+            "binary_brier": sum((score - label) ** 2 for score, label
+                                in zip(sample_scores, sample_labels)) / len(sample_labels),
+            "auroc": auroc(sample_scores, sample_labels),
+            "aurc": aurc(sample_scores, sample_labels),
+            "risk_at_80pct_coverage": risk_at_coverage(sample_scores, sample_labels, 0.8),
+            "ece_equal_width_10": ece(sample_scores, sample_labels, bins=10),
+        }
+        for name, value in current.items():
+            if math.isfinite(value):
+                values[name].append(value)
+    return {"draws": draws, "seed": seed,
+            "ci_95_percentile": {name: _ci_95(items) for name, items in values.items()},
+            "valid_draws": {name: len(items) for name, items in values.items()}}
+
+
+def _bootstrap_order_pairs(pairs: list[tuple[dict[str, Any], dict[str, Any]]],
+                           draws: int, seed: int = 4901) -> dict[str, Any]:
+    if draws <= 0 or not pairs:
+        return {}
+    rng = random.Random(seed)
+    values: dict[str, list[float]] = {
+        "canonical_vs_reversed_agreement": [],
+        "mean_abs_fixed_option_probability_change": [],
+        "canonical_minus_reversed_accuracy": [],
+    }
+    for _ in range(draws):
+        sample = [pairs[rng.randrange(len(pairs))] for _ in pairs]
+        first = [item for item, _ in sample]
+        second = [item for _, item in sample]
+        values["canonical_vs_reversed_agreement"].append(order_agreement(
+            [row["answer_key"] for row in first], [row["answer_key"] for row in second]))
+        values["mean_abs_fixed_option_probability_change"].append(sum(
+            abs(left["option_probabilities"][left["answer_key"]]
+                - right["option_probabilities"][left["answer_key"]])
+            for left, right in sample) / len(sample))
+        values["canonical_minus_reversed_accuracy"].append(sum(
+            int(left["answer_key"] == left["gold_key"])
+            - int(right["answer_key"] == right["gold_key"])
+            for left, right in sample) / len(sample))
+    return {"draws": draws, "seed": seed,
+            "ci_95_percentile": {name: _ci_95(items) for name, items in values.items()}}
 
 
 def _calibration_threshold(train_scores: list[float], test_scores: list[float],
@@ -234,6 +328,11 @@ def analyze_records(records: list[dict[str, Any]], *, allow_incomplete: bool = F
                              "raw_calibration_fitted_threshold_80pct":
                                  _calibration_threshold(same_domain_scores, scores, y),
                              "held_out_calibration": fits["in_domain"]}
+            if bootstrap_draws:
+                signals[name]["bootstrap_95pct"] = _bootstrap_signal_metrics(
+                    scores, y, bootstrap_draws,
+                    seed=int(hashlib.sha256(
+                        f"{model}:{domain}:{condition}:{name}".encode()).hexdigest()[:8], 16))
         distribution = {mode: _calibrate_distribution(rows, fit) for mode, fit in fit_sets.items()}
         comparisons = []
         if bootstrap_draws and condition == "canonical_order":
@@ -272,6 +371,10 @@ def analyze_records(records: list[dict[str, Any]], *, allow_incomplete: bool = F
                             "uncertain_correct": [row["item_id"] for row in rows
                                                   if row["answer_key"] == row["gold_key"]
                                                   and row["signals"].get("native_probability", 1) <= 0.4][:100]}})
+        if bootstrap_draws:
+            results[-1]["bootstrap_95pct"] = _bootstrap_group_metrics(
+                rows, bootstrap_draws,
+                seed=int(hashlib.sha256(f"{model}:{domain}:{condition}".encode()).hexdigest()[:8], 16))
 
     paired_order: dict[tuple[str, str], list[tuple[dict[str, Any], dict[str, Any]]]] = defaultdict(list)
     by_item: dict[tuple[str, str, str], dict[str, dict[str, Any]]] = defaultdict(dict)
@@ -281,13 +384,27 @@ def analyze_records(records: list[dict[str, Any]], *, allow_incomplete: bool = F
     for (model, domain, _), conditions in by_item.items():
         if "canonical_order" in conditions and "reversed_order" in conditions:
             paired_order[(model, domain)].append((conditions["canonical_order"], conditions["reversed_order"]))
-    stability = [{"model_id": model, "domain": domain, "n_paired_test_items": len(pairs),
-                  "canonical_vs_reversed_agreement": order_agreement(
-                      [first["answer_key"] for first, _ in pairs], [second["answer_key"] for _, second in pairs]),
-                  "mean_abs_fixed_option_probability_change": _mean([
-                      abs(first["option_probabilities"][first["answer_key"]]
-                          - second["option_probabilities"][first["answer_key"]]) for first, second in pairs])}
-                 for (model, domain), pairs in sorted(paired_order.items())]
+    stability = []
+    for (model, domain), pairs in sorted(paired_order.items()):
+        estimate = {
+            "model_id": model, "domain": domain, "n_paired_test_items": len(pairs),
+            "canonical_vs_reversed_agreement": order_agreement(
+                [first["answer_key"] for first, _ in pairs],
+                [second["answer_key"] for _, second in pairs]),
+            "mean_abs_fixed_option_probability_change": _mean([
+                abs(first["option_probabilities"][first["answer_key"]]
+                    - second["option_probabilities"][first["answer_key"]])
+                for first, second in pairs]),
+            "canonical_minus_reversed_accuracy": sum(
+                int(first["answer_key"] == first["gold_key"])
+                - int(second["answer_key"] == second["gold_key"])
+                for first, second in pairs) / len(pairs),
+        }
+        if bootstrap_draws:
+            estimate["bootstrap_95pct"] = _bootstrap_order_pairs(
+                pairs, bootstrap_draws,
+                seed=int(hashlib.sha256(f"{model}:{domain}:order".encode()).hexdigest()[:8], 16))
+        stability.append(estimate)
 
     macro_groups: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
     for row in results:
@@ -301,7 +418,10 @@ def analyze_records(records: list[dict[str, Any]], *, allow_incomplete: bool = F
                          for metric in ("accuracy", "multiclass_brier", "multiclass_nll")},
                       "signals": {name: {metric: _mean([
                           row["signals"][name][metric] if name in row["signals"] else None for row in rows])
-                          for metric in ("auroc_correct_positive", "aurc_lower_is_better", "risk_at_80pct_coverage")}
+                          for metric in ("binary_brier", "auroc_correct_positive",
+                                         "aurc_lower_is_better",
+                                         "aurc_improvement_over_random",
+                                         "risk_at_80pct_coverage")}
                           for name in names}})
     canonical: dict[tuple[str, str], dict[str, dict[str, Any]]] = defaultdict(dict)
     for row in records:

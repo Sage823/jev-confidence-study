@@ -8,6 +8,7 @@ dist/
 runs/
 data/
 models/
+experiments/
 .env
 .env.*
 !.env.example

@@ -1,5 +1,9 @@
 # Design review — 2026-11-17
 
+> Historical review of the first scaffold. The completed Laya-first run and
+> current sample totals are documented in
+> [`LAYA_STUDY_PROTOCOL.md`](LAYA_STUDY_PROTOCOL.md).
+
 The local pipeline now covers five dataset shapes, frozen items and manifests, Jev/Qwen adapters, shared JSONL runs, confidence signals, calibration modes, and report outputs. Offline tests use fixtures and a fake Qwen engine. They do **not** validate real model behavior or establish empirical findings.
 
 ## Decisions
