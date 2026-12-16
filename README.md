@@ -58,6 +58,28 @@ After the pilot passes, use a fresh run directory for the full frozen input:
 The full protocol and its deviations are documented in
 [`docs/LAYA_STUDY_PROTOCOL.md`](docs/LAYA_STUDY_PROTOCOL.md).
 
+## Reduced Laya-versus-Qwen comparison
+
+The paired comparison replaces the initially planned Qwen3-8B with the locally
+available Qwen3-4B-Instruct Q4 model because no suitable GPU was available. It
+uses the same frozen Laya items and is documented in
+[`docs/QWEN4_REDUCED_PROTOCOL.md`](docs/QWEN4_REDUCED_PROTOCOL.md).
+
+```powershell
+.\.venv\Scripts\python.exe scripts\build_qwen_subset.py
+# Start a local Ollama server serving qwen3:4b-instruct, then:
+.\.venv\Scripts\python.exe scripts\run_qwen4_ollama.py `
+  --input data\qwen-reduced\core-items.jsonl `
+  --sampling-input data\qwen-reduced\no-sampling.jsonl `
+  --out runs\qwen4-core --samples 20 --workers 8
+.\.venv\Scripts\python.exe scripts\add_qwen4_samples.py `
+  --run runs\qwen4-core --sampling-input data\qwen-reduced\sampling-items.jsonl `
+  --out runs\qwen4-complete --samples 20 --workers 8
+```
+
+This is a reduced pilot comparison: four option probabilities, one self-report
+and sampling on 60 records, not a replacement for Qwen3-8B/BF16.
+
 ## Test and offline check
 
 ```powershell

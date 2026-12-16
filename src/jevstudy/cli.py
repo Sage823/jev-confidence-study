@@ -37,6 +37,8 @@ def main(argv: list[str] | None = None) -> int:
                          help="other run folders for matched-model comparison")
     analyze.add_argument("--allow-incomplete", action="store_true",
                          help="permit mismatched model item sets for pilot diagnostics")
+    analyze.add_argument("--exclude-truncated", action="store_true",
+                         help="exclude records flagged as truncated from the sensitivity report")
     analyze.add_argument("--bootstrap-draws", type=int, default=200)
     payload_cmd = subparsers.add_parser("jev-payload", help="preview a Jev request without calling the API")
     payload_cmd.add_argument("item_json", type=Path)
@@ -234,7 +236,9 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Valid: {len(rows)} records; source kinds: {', '.join(sorted({r['source_kind'] for r in rows}))}")
         return 0
     report = analyze_records(rows, allow_incomplete=args.allow_incomplete,
-                             bootstrap_draws=args.bootstrap_draws)
+                             bootstrap_draws=args.bootstrap_draws,
+                             exclude_truncated=(
+                                 args.exclude_truncated if args.command == "analyze" else False))
     write_report(args.out, report)
     print(f"Wrote summary to {args.out}")
     return 0

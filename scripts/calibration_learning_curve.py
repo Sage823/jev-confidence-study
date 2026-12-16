@@ -5,7 +5,6 @@ from __future__ import annotations
 import argparse
 import csv
 import json
-import math
 import random
 from collections import defaultdict
 from pathlib import Path
@@ -16,6 +15,7 @@ from jevstudy.calibration import (
     apply_temperature,
     fit_scalar_logistic,
     fit_temperature,
+    threshold_for_coverage,
 )
 from jevstudy.metrics import accuracy, auroc, brier_multiclass, nll
 
@@ -65,17 +65,22 @@ def run(rows: list[dict[str, Any]], *, seed: int) -> list[dict[str, Any]]:
             for name in ("native_probability", "entropy_confidence"):
                 try:
                     parameters = fit_scalar_logistic(fit, name)
+                    calibration_scores = [
+                        apply_scalar_logistic(float(row["signals"][name]), parameters)
+                        for row in fit
+                    ]
                     scores = [
                         apply_scalar_logistic(float(row["signals"][name]), parameters)
                         for row in test
                     ]
-                    threshold = sorted(scores, reverse=True)[
-                        max(0, math.ceil(.8 * len(scores)) - 1)]
+                    threshold = threshold_for_coverage(calibration_scores, 0.8)
                     selected = [
                         label for score, label in zip(scores, labels) if score >= threshold]
                     record.update({
                         f"{name}_binary_brier": _binary_brier(test, scores),
                         f"{name}_auroc": auroc(scores, labels),
+                        f"{name}_calibration_threshold": threshold,
+                        f"{name}_test_coverage_at_80": len(selected) / len(scores),
                         f"{name}_risk_at_80": 1 - accuracy(selected),
                     })
                 except ValueError as exc:

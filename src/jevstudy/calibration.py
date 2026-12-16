@@ -38,6 +38,14 @@ def apply_scalar_logistic(value: float, params: dict[str, float]) -> float:
     return _sigmoid(params["intercept"] + params["slope"] * z)
 
 
+def threshold_for_coverage(scores: list[float], target_coverage: float = 0.8) -> float:
+    """Select the lowest accepted score from calibration scores at a coverage target."""
+    if not scores or not 0 < target_coverage <= 1:
+        raise ValueError("scores must be nonempty and coverage must be in (0, 1]")
+    rank = max(1, math.ceil(target_coverage * len(scores))) - 1
+    return sorted(scores, reverse=True)[rank]
+
+
 def fit_temperature(rows: list[dict[str, Any]], min_t: float = 0.25,
                     max_t: float = 16.0, steps: int = 300) -> float:
     if not rows or any(row["split"] != "calibration" for row in rows):

@@ -11,7 +11,13 @@ from itertools import combinations
 from pathlib import Path
 from typing import Any
 
-from .calibration import apply_scalar_logistic, apply_temperature, fit_scalar_logistic, fit_temperature
+from .calibration import (
+    apply_scalar_logistic,
+    apply_temperature,
+    fit_scalar_logistic,
+    fit_temperature,
+    threshold_for_coverage,
+)
 from .metrics import accuracy, auroc, aurc, brier_multiclass, ece, nll, order_agreement, risk_at_coverage, risk_coverage, spearman
 from .schema import ValidationError, validate_records
 
@@ -141,8 +147,7 @@ def _calibration_threshold(train_scores: list[float], test_scores: list[float],
                            test_labels: list[int], target_coverage: float = 0.8) -> dict[str, Any]:
     if not train_scores:
         return {"status": "unavailable", "reason": "no calibration scores"}
-    rank = max(1, math.ceil(target_coverage * len(train_scores))) - 1
-    threshold = sorted(train_scores, reverse=True)[rank]
+    threshold = threshold_for_coverage(train_scores, target_coverage)
     selected = [label for score, label in zip(test_scores, test_labels) if score >= threshold]
     return {"threshold": threshold, "target_calibration_coverage": target_coverage,
             "test_coverage": len(selected) / len(test_scores),
@@ -274,10 +279,18 @@ def _paired_signal_bootstrap(first: list[float], second: list[float], labels: li
 
 
 def analyze_records(records: list[dict[str, Any]], *, allow_incomplete: bool = False,
-                    bootstrap_draws: int = 0) -> dict[str, Any]:
+                    bootstrap_draws: int = 0,
+                    exclude_truncated: bool = False) -> dict[str, Any]:
     if bootstrap_draws < 0:
         raise ValueError("bootstrap_draws must be nonnegative")
     validate_records(records)
+    input_record_count = len(records)
+    excluded_truncated = 0
+    if exclude_truncated:
+        excluded_truncated = sum(bool(row.get("truncated", False)) for row in records)
+        records = [row for row in records if not row.get("truncated", False)]
+        if not records:
+            raise ValidationError("truncation filter removed every record")
     source_kinds = {row["source_kind"] for row in records}
     if "simulation" in source_kinds and len(source_kinds) > 1:
         raise ValidationError("simulation and real model outputs cannot be analyzed together")
@@ -456,6 +469,12 @@ def analyze_records(records: list[dict[str, Any]], *, allow_incomplete: bool = F
 
     synthetic = all(row["source_kind"] == "simulation" for row in records)
     report = {"source_kind": "simulation" if synthetic else "model_output",
+              "analysis_filter": {
+                  "exclude_truncated": exclude_truncated,
+                  "input_record_count": input_record_count,
+                  "analyzed_record_count": len(records),
+                  "excluded_truncated": excluded_truncated,
+              },
               "groups": results, "domain_macro_averages": macro, "order_stability": stability,
               "paired_model_accuracy": model_pairs,
               "model_item_counts": {model: len(items) for model, items in sorted(model_items.items())},

@@ -79,6 +79,18 @@ class ReportTests(unittest.TestCase):
             signal["aurc_random_baseline"] - signal["aurc_lower_is_better"])
         self.assertIn("bootstrap_95pct", report["order_stability"][0])
 
+    def test_truncated_sensitivity_filter_is_explicit_and_reproducible(self):
+        records = generate_records(seed=25, items_per_domain=8)
+        truncated = next(row for row in records
+                         if row["split"] == "test"
+                         and row["condition_id"] == "canonical_order")
+        truncated["truncated"] = True
+        report = analyze_records(records, exclude_truncated=True, allow_incomplete=True)
+
+        self.assertEqual(report["analysis_filter"]["input_record_count"], len(records))
+        self.assertEqual(report["analysis_filter"]["analyzed_record_count"], len(records) - 1)
+        self.assertEqual(report["analysis_filter"]["excluded_truncated"], 1)
+
 
 if __name__ == "__main__":
     unittest.main()
