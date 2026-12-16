@@ -6,6 +6,7 @@ import argparse
 import hashlib
 import json
 import os
+from contextlib import nullcontext
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -53,10 +54,15 @@ def main(argv: list[str] | None = None) -> int:
     run_qwen = subparsers.add_parser("run-qwen", help="run a pinned local Qwen3 model")
     run_qwen.add_argument("--input", type=Path, required=True)
     run_qwen.add_argument("--out", type=Path, required=True)
+    run_qwen.add_argument("--resume", action="store_true", help="continue an interrupted local Qwen run")
     run_qwen.add_argument("--model-id", choices=("Qwen/Qwen3-8B", "Qwen/Qwen3-32B"), required=True)
     run_qwen.add_argument("--revision", required=True, help="pin a Hugging Face commit or release")
     run_qwen.add_argument("--samples", type=int, choices=(0, 5, 10, 20), default=20)
+    run_qwen.add_argument("--sampling-input", type=Path,
+                          help="restrict sampled generation to these frozen items from --input")
     run_qwen.add_argument("--no-self-report", action="store_true")
+    run_qwen.add_argument("--compare-greedy", action="store_true",
+                          help="record a diagnostic non-thinking generation for the fixed-answer prompt")
     run_qwen.add_argument("--seed", type=int, default=4901)
     run_qwen.add_argument("--max-sample-tokens", type=int, default=512)
     run_qwen.add_argument("--limit", type=int)
@@ -167,8 +173,13 @@ def main(argv: list[str] | None = None) -> int:
     if args.command in {"run-jev", "run-qwen", "run-laya"}:
         output_path = args.out.resolve()
         run_root = Path("runs").resolve()
-        if output_path == run_root or not output_path.is_relative_to(run_root) or output_path.exists():
-            parser.error("--out must be a new directory inside runs/")
+        resume = args.command == "run-qwen" and args.resume
+        if output_path == run_root or not output_path.is_relative_to(run_root):
+            parser.error("--out must be inside runs/")
+        if resume and not (output_path / "run_metadata.json").is_file():
+            parser.error("--resume requires an existing Qwen run with run_metadata.json")
+        if not resume and output_path.exists():
+            parser.error("--out must be a new directory unless using --resume")
         if args.command == "run-jev" and not os.environ.get("TYPESAFE_API_KEY"):
             parser.error("set TYPESAFE_API_KEY in this PowerShell session before calling Jev")
         if args.limit is not None and args.limit < 1:
@@ -179,6 +190,7 @@ def main(argv: list[str] | None = None) -> int:
         if not items:
             parser.error("input JSONL contains no items")
         validate_items(items)
+        run_lock = nullcontext()
         if args.command == "run-jev":
             rates = (args.input_usd_per_million, args.output_usd_per_million)
             if any(rate is not None and rate < 0 for rate in rates):
@@ -195,19 +207,38 @@ def main(argv: list[str] | None = None) -> int:
                 parser.error("--max-sample-tokens must be positive")
             if args.gpu_usd_per_hour is not None and args.gpu_usd_per_hour < 0:
                 parser.error("--gpu-usd-per-hour must be nonnegative")
+            sampling_keys = None
+            sampling_hash = None
+            if args.sampling_input is not None:
+                sampling_rows = read_jsonl(args.sampling_input)
+                validate_items(sampling_rows)
+                frozen_rows = {(row["item_id"], row["condition_id"]): row for row in items}
+                sampling_keys = {(row["item_id"], row["condition_id"]) for row in sampling_rows}
+                if any(frozen_rows.get((row["item_id"], row["condition_id"])) != row for row in sampling_rows):
+                    parser.error("--sampling-input must contain unchanged frozen rows selected by --input and --limit")
+                sampling_hash = hashlib.sha256(args.sampling_input.read_bytes()).hexdigest()
             engine = TransformersQwenEngine(args.model_id, args.revision)
+            from filelock import FileLock
+
+            run_lock = FileLock(output_path.with_name(f".{output_path.name}.lock"), timeout=0)
             model_name = args.model_id
             configuration = {"model": args.model_id, "revision": args.revision,
                              "torch_version": engine.torch_version,
                              "transformers_version": engine.transformers_version,
+                             **engine.runtime,
                              "samples": args.samples, "self_report": not args.no_self_report,
-                             "seed": args.seed, "max_sample_tokens": args.max_sample_tokens,
+                             "sampling_input_sha256": sampling_hash,
+                             "sampling_item_count": (len(items) if sampling_keys is None else len(sampling_keys))
+                             if args.samples else 0,
+                             "compare_greedy": args.compare_greedy,
+                             "seed": args.seed, "max_sample_tokens": args.max_sample_tokens, "limit": args.limit,
                              "gpu_usd_per_hour": args.gpu_usd_per_hour}
             def infer(item, run_id):
                 item_seed = int(hashlib.sha256(f"{args.seed}:{item['item_id']}".encode()).hexdigest()[:8], 16)
-                return run_one_qwen(item, engine, run_id, sample_count=args.samples,
+                sample = sampling_keys is None or (item["item_id"], item["condition_id"]) in sampling_keys
+                return run_one_qwen(item, engine, run_id, sample_count=args.samples if sample else 0,
                                     self_report=not args.no_self_report, seed=item_seed,
-                                    max_sample_tokens=args.max_sample_tokens)
+                                    max_sample_tokens=args.max_sample_tokens, compare_greedy=args.compare_greedy)
         else:
             engine = LocalLayaEngine(
                 args.model_id, revision=args.revision, device=args.device)
@@ -223,9 +254,10 @@ def main(argv: list[str] | None = None) -> int:
 
             def infer(item, run_id):
                 return run_one_laya(item, engine, run_id)
-        metadata = run_items(items, args.out, model_name=model_name,
-                             configuration=configuration, infer=infer,
-                             input_hash=hashlib.sha256(args.input.read_bytes()).hexdigest())
+        with run_lock:
+            metadata = run_items(items, args.out, model_name=model_name,
+                                 configuration=configuration, infer=infer,
+                                 input_hash=hashlib.sha256(args.input.read_bytes()).hexdigest(), resume=resume)
         print(f"Finished: {metadata['success_count']} successes, {metadata['failure_count']} failures; see {args.out}")
         return 0 if metadata["failure_count"] == 0 else 1
 

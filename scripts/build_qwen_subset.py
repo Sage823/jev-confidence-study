@@ -14,6 +14,7 @@ DOMAINS = ("sciq", "hellaswag", "medmcqa", "strategyqa", "mmlu")
 
 def select(items: list[dict], *, calibration_per_domain: int = 20,
            canonical_per_domain: int = 20, reversed_per_domain: int = 5,
+           sampling_calibration_per_domain: int = 10,
            sampling_reversed_per_domain: int = 1):
     core, sampling = [], []
     for domain in DOMAINS:
@@ -38,14 +39,16 @@ def select(items: list[dict], *, calibration_per_domain: int = 20,
         sampling_paired_ids = {
             row["item_id"] for row in reversed_rows[:sampling_reversed_per_domain]}
         sampling.extend(
-            calibration[:10]
+            calibration[:sampling_calibration_per_domain]
             + [row for row in paired if row["item_id"] in sampling_paired_ids]
             + reversed_rows[:sampling_reversed_per_domain])
     core.sort(key=lambda row: (row["domain"], row["item_id"], row["condition_id"]))
     sampling.sort(key=lambda row: (row["domain"], row["item_id"], row["condition_id"]))
     validate_items(core)
     validate_items(sampling)
-    if len(core) != 225 or len(sampling) != 60:
+    expected_core = len(DOMAINS) * (calibration_per_domain + canonical_per_domain + reversed_per_domain)
+    expected_sampling = len(DOMAINS) * (sampling_calibration_per_domain + 2 * sampling_reversed_per_domain)
+    if len(core) != expected_core or len(sampling) != expected_sampling:
         raise ValueError(f"unexpected subset sizes: core={len(core)}, sampling={len(sampling)}")
     return core, sampling
 
@@ -53,9 +56,16 @@ def select(items: list[dict], *, calibration_per_domain: int = 20,
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--input", type=Path, default=Path("data/frozen/all/items.jsonl"))
-    parser.add_argument("--out", type=Path, default=Path("data/qwen-reduced"))
+    parser.add_argument("--out", type=Path)
+    parser.add_argument("--pilot", action="store_true", help="select the Qwen3-8B engineering pilot")
     args = parser.parse_args()
-    core, sampling = select(read_jsonl(args.input))
+    rows = read_jsonl(args.input)
+    if args.pilot:
+        core, sampling = select(rows, calibration_per_domain=4, canonical_per_domain=4,
+                                reversed_per_domain=2, sampling_calibration_per_domain=0)
+    else:
+        core, sampling = select(rows)
+    args.out = args.out or Path("data/qwen8-pilot" if args.pilot else "data/qwen-reduced")
     write_jsonl(args.out / "core-items.jsonl", core)
     write_jsonl(args.out / "sampling-items.jsonl", sampling)
     write_jsonl(args.out / "sampling-id-index.jsonl",
