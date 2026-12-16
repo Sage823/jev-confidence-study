@@ -80,6 +80,12 @@ uses the same frozen Laya items and is documented in
 This is a reduced pilot comparison: four option probabilities, one self-report
 and sampling on 60 records, not a replacement for Qwen3-8B/BF16.
 
+## Qwen3-8B BF16
+
+The [Qwen3-8B protocol](docs/QWEN8_PROTOCOL.md) gives the pinned GPU setup,
+paired pilot and expanded subsets, parser checks, and interrupted-run resume
+instructions.
+
 ## Test and offline check
 
 ```powershell
