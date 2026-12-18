@@ -5,6 +5,10 @@ of Jev 1.14.0, Qwen3-8B and Qwen3-32B, the 60,000-generation sampling study,
 limitations and remaining work. [Aggregate results](results/) and
 [analysis scripts](scripts/comparison/) accompany the summary.
 
+[Supplementary results and GPU / token usage](results/SUPPLEMENT.md) ·
+[Eight paper figures (PDF)](results/figures/figures.pdf) ·
+[Individual PDF and PNG files](results/figures/)
+
 ## Earlier Laya study
 
 This repository contains the original Jev/Qwen confidence-study scaffold and a
