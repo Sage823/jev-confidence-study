@@ -1,16 +1,22 @@
-# Laya-first System One confidence study
+# Jev and Qwen3 confidence study
+
+See [实验进度与结果 · 2026-12-18](PROGRESS.md) for the five-domain comparison
+of Jev 1.14.0, Qwen3-8B and Qwen3-32B, the 60,000-generation sampling study,
+limitations and remaining work. [Aggregate results](results/) and
+[analysis scripts](scripts/comparison/) accompany the summary.
+
+## Earlier Laya study
 
 This repository contains the original Jev/Qwen confidence-study scaffold and a
 completed **Laya-first** local study. Laya was used first so the protocol, data
 handling, probability extraction, calibration analysis and order-robustness
-tests could be validated without API charges. Jev and Qwen adapters remain
-available for the next comparison.
+tests could be validated without API charges.
 
 The final Laya run used `laya==0.6.0` and the pinned English checkpoint
 `convaiinnovations/laya@ed6524f5ce8961e6b8dbd25004fa9b8ac8e80ec5` on CPU.
 
-No benchmark data, model weights, API keys, raw predictions or experimental
-reports are tracked. Local artifacts belong under the ignored `data/`, `runs/`
+Benchmark records, model weights, API keys and raw predictions stay local.
+Local artifacts belong under the ignored `data/`, `runs/`
 and `experiments/` directories.
 
 ## Reproduce the Laya study
