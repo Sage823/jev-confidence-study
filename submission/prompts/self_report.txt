@@ -1,0 +1,7 @@
+{question}
+Options:
+A. {option A}
+B. {option B}
+C. {option C}
+D. {option D}
+A separate answer is fixed as {a}. Estimate the probability that this answer is correct. Output only a decimal between 0 and 1.

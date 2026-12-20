@@ -1,15 +1,20 @@
 # Jev 与 Qwen3 置信度研究进度
 
-COMP4901B Group 5 · Final Report V3
+COMP4901B Group 5 · Final Report V4
 
 **两轮正式实验和定量分析已完成。** 在五个基准上，Jev 的单次准确率最高，原始校准误差最低。对两个 Qwen3 模型，把采样从 5 次增加到 20 次，测试输出 token 约增至 4 倍，未观察到明确的投票准确率提升。若主要目标是投票准确率，当前证据支持优先采用 5 次预算。
+
+## V4 课程提交
+
+[独立代码目录](submission/)对应最终 V4 代码包。进入该目录后运行 `python reproduce.py --tables-only` 可离线生成 Table 1–8 和受控比较结果。安装依赖后，`python reproduce.py` 同时生成 Figure 1–2。完整命令见[复现指南](submission/REPRODUCE.md)，模型版本、GPU 配置和实际运行时间见[实验记录](submission/RUN_RECORD.md)。
 
 ## 收尾清单
 
 - [x] [补充结果](results/SUPPLEMENT.md)包括分箱敏感性、校准集定阈值、四种置信度信号和反序分析。已整理 [8 张论文插图](results/figures/figures.pdf)及可复算的汇总表。
 - [x] [资源用量](results/SUPPLEMENT.md#1-资源用量)已核对。正式采样使用 8 张 RTX 3090。两轮正式记录共计 11,974,878 个输入 token 和 43,417,720 个输出 token。
 - [x] V3 报告已整合同答题、共同错误、固定复核预算及温度校准分析，补充了采样偏差和局限性。见[分析与复现指南](analysis/README.md)。
-- [ ] 提交前补齐视频链接，确认成员实际贡献，核对最终 PDF 和代码包。
+- [x] V4 代码包已补齐置信度分段统计、提示词、配置与复算入口。
+- [ ] 提交前核对最终 PDF 页数、视频链接和作者贡献。
 
 ## 1. 固定答案与原生置信度
 
@@ -77,7 +82,7 @@ Jev 相对 Qwen3-32B 的准确率高 5.10 个百分点（95% 区间 3.96 至 6.2
 
 ## 3. 如何复核
 
-使用公开汇总表运行 `python analysis/plot.py` 可以重绘图 1 和图 2。运行 `python scripts/comparison/paper_figures.py` 可以重绘图 3 及补充图。依赖见 [requirements.txt](analysis/requirements.txt)。
+使用公开汇总表运行 `python analysis/plot.py` 可以重绘图 1 和图 2。运行 `python scripts/comparison/paper_figures.py` 可以重绘采样图及其他补充图。依赖见 [requirements.txt](analysis/requirements.txt)。
 
 以下命令面向持有实验数据的成员。公开副本不含题目、逐题预测、原始生成、采样快照、密钥或权重。实验基线 `2bd80a8` 与当前历史中的 `0dedffa` 文件树一致。在仓库根目录使用 Python 3.11，安装项目依赖、NumPy 和 Matplotlib，保留 Python 断言。
 

@@ -1,0 +1,7 @@
+{question}
+Options:
+A. {option A}
+B. {option B}
+C. {option C}
+D. {option D}
+Reason briefly and finish with FINAL: <option letter>.

@@ -13,7 +13,27 @@ We compare Jev 1.14.0, Qwen3-32B and Qwen3-8B on 4,500 multiple-choice questions
 
 Accuracy, ECE and AUROC average the five tasks equally. Recall pools errors across tasks. Agreement selects easier questions, so the last two rows describe a subset. Fitting a temperature per task lowers 32B's ECE to 2.13% but catches only three extra errors in the same 900 reviews.
 
-## Reproduce the report figures
+## Final report and code submission (V4)
+
+The [submission directory](submission/) is the self-contained source of the course ZIP. It includes the seven-band confidence analysis in Table 2, explicit prompts, pinned model and dataset revisions, inference settings, a compute record and tests. Run these commands from the repository root.
+
+```bash
+cd submission
+python reproduce.py --tables-only
+python -m unittest discover -s tests
+python -m pip install -r requirements.txt
+python reproduce.py
+```
+
+See the [table and figure index](submission/README.md), [full inference guide](submission/REPRODUCE.md) and [runtime and API record](submission/RUN_RECORD.md). Use the paper's original model revisions for full inference. No credential is needed for the offline evaluation.
+
+To export exactly the tracked submission files at a chosen commit, run this command from the repository root. Replace HEAD with the desired revision for a historical export.
+
+```bash
+git archive --format=zip --prefix=jev-confidence-study/ --output=COMP4901B-Group5-Code-V4.zip HEAD:submission
+```
+
+## Additional figures and development history
 
 Run these commands from the repository root in a Python environment. They use the included aggregate tables and require no GPU, model weights or API credentials.
 
@@ -27,7 +47,7 @@ python scripts/comparison/paper_figures.py
 |---|---|---|
 | Native confidence and identical answers | [agreement.py](analysis/agreement.py) and [plot.py](analysis/plot.py) | [Figure 1](results/figures/overview.pdf) |
 | Temperature scaling and fixed-budget review | [review.py](analysis/review.py) and [plot.py](analysis/plot.py) | [Figure 2](results/figures/changes.pdf) |
-| Voting and agreement by token budget | [paper_figures.py](scripts/comparison/paper_figures.py) | [Figure 3](results/figures/08-tokens.pdf) |
+| Voting and agreement by token budget | [paper_figures.py](scripts/comparison/paper_figures.py) | [Supplementary sampling figure](results/figures/08-tokens.pdf) |
 
 [Analysis guide](analysis/README.md) explains how to recompute the tables and paired intervals from saved runs. [Experiment protocol and results](PROGRESS.md) cover the datasets, 60,000 reasoning samples, parsing checks and reproduction commands. [Resource accounting](results/SUPPLEMENT.md) covers GPU allocation, tokens and latency. The [eight supplementary figures](results/figures/figures.pdf) include the sampling plot.
 

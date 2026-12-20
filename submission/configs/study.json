@@ -1,0 +1,124 @@
+{
+  "seed": 4901,
+  "calibration_items": 1400,
+  "test_items": 4500,
+  "reversed_items": 1000,
+  "frozen_sha256": "1d12b49807e92c68a75a3edf89a16e03c2f460d0d69e891643135208a56e9538",
+  "sampling_sha256": "d5c73e2a4be4ee83fb333415b04d8838e0a375b0e22674974b1ea4a1d050f620",
+  "models": {
+    "jev": {
+      "provider": "TypeSafe",
+      "model_id": "jev-1.14.0",
+      "endpoint": "https://api.typesafe.ai/v1/systemone",
+      "access_date_utc": "2026-12-17",
+      "decoding_overrides": {},
+      "usd_per_million_input": 0.042
+    },
+    "q32": {
+      "model_id": "Qwen/Qwen3-32B",
+      "revision": "9216db5781bf21249d130ec9da846c4624c16137"
+    },
+    "q8": {
+      "model_id": "Qwen/Qwen3-8B",
+      "revision": "b968826d9c46dd6066d109eabc6255188de91218"
+    }
+  },
+  "fixed": {
+    "precision": "BF16",
+    "quantization": null,
+    "adaptation": null,
+    "thinking": false,
+    "self_report": true,
+    "max_report_tokens": 24,
+    "report_decoding": "greedy"
+  },
+  "sampling": {
+    "thinking": true,
+    "temperature": 0.6,
+    "top_p": 0.95,
+    "top_k": 20,
+    "max_tokens": 4096,
+    "budgets": [
+      5,
+      10,
+      20
+    ],
+    "seed": 4901,
+    "calibration_per_task": 100,
+    "test_per_task": 200
+  },
+  "evaluation": {
+    "ece_bins": 10,
+    "review_fraction": 0.2,
+    "bootstrap_draws": 5000,
+    "temperature_grid": [
+      0.25,
+      16,
+      301
+    ],
+    "floor": 1e-15
+  },
+  "datasets": {
+    "sciq": {
+      "repo": "allenai/sciq",
+      "revision": "2c94ad3e1aafab77146f384e23536f97a4849815",
+      "calibration_file": "data/validation-00000-of-00001.parquet",
+      "calibration_split": "validation",
+      "test_file": "data/test-00000-of-00001.parquet",
+      "test_split": "test",
+      "n_calibration": 300,
+      "n_test": 1000,
+      "license": "CC-BY-NC-3.0",
+      "license_url": "https://creativecommons.org/licenses/by-nc/3.0/"
+    },
+    "hellaswag": {
+      "repo": "Rowan/hellaswag",
+      "revision": "218ec52e09a7e7462a5400043bb9a69a41d06b76",
+      "calibration_file": "data/train-00000-of-00001.parquet",
+      "calibration_split": "train",
+      "test_file": "data/validation-00000-of-00001.parquet",
+      "test_split": "validation",
+      "n_calibration": 300,
+      "n_test": 1000,
+      "license": "MIT",
+      "license_url": "https://github.com/rowanz/hellaswag/blob/master/LICENSE"
+    },
+    "medmcqa": {
+      "repo": "openlifescienceai/medmcqa",
+      "revision": "91c6572c454088bf71b679ad90aa8dffcd0d5868",
+      "calibration_file": "data/train-00000-of-00001.parquet",
+      "calibration_split": "train",
+      "test_file": "data/validation-00000-of-00001.parquet",
+      "test_split": "validation",
+      "n_calibration": 300,
+      "n_test": 1000,
+      "license": "Apache-2.0",
+      "license_url": "https://www.apache.org/licenses/LICENSE-2.0"
+    },
+    "strategyqa": {
+      "repo": "voidful/StrategyQA",
+      "revision": "2279eaf9f2580aef77ed6fa0efd7846c381ab5a0",
+      "calibration_file": "strategyqa_train.json",
+      "calibration_split": "labeled_train",
+      "test_file": "strategyqa_train.json",
+      "test_split": "labeled_train",
+      "n_calibration": 200,
+      "n_test": 500,
+      "license": "MIT",
+      "license_url": "https://github.com/eladsegal/strategyqa/blob/main/LICENSE",
+      "source_url": "https://huggingface.co/datasets/voidful/StrategyQA"
+    },
+    "mmlu": {
+      "repo": "cais/mmlu",
+      "revision": "c30699e8356da336a370243923dbaf21066bb9fe",
+      "calibration_file": "all/validation-00000-of-00001.parquet",
+      "calibration_split": "validation",
+      "test_file": "all/test-00000-of-00001.parquet",
+      "test_split": "test",
+      "n_calibration": 300,
+      "n_test": 1000,
+      "license": "MIT",
+      "license_url": "https://github.com/hendrycks/test/blob/master/LICENSE"
+    }
+  }
+}

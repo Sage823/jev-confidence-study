@@ -9,7 +9,7 @@ From the repository root, run
     python -m pip install -r analysis/requirements.txt
     python analysis/plot.py
 
-[plot.py](plot.py) reads the three aggregate tables `agreement.csv`, `review.csv` and `differences.csv`. It writes [Figure 1](../results/figures/overview.pdf) and [Figure 2](../results/figures/changes.pdf). Use `python scripts/comparison/paper_figures.py` for [Figure 3](../results/figures/08-tokens.pdf) and the other supplementary plots. These commands run offline once the requirements are installed.
+[plot.py](plot.py) reads the three aggregate tables `agreement.csv`, `review.csv` and `differences.csv`. It writes [Figure 1](../results/figures/overview.pdf) and [Figure 2](../results/figures/changes.pdf). Use `python scripts/comparison/paper_figures.py` for the [supplementary token plot](../results/figures/08-tokens.pdf) and the other supplementary plots. These commands run offline once the requirements are installed.
 
 ## Recompute the tables with full saved runs
 

@@ -1,0 +1,16 @@
+{
+  "model": "jev-1.14.0",
+  "state": "{question}",
+  "questions": {
+    "answer": {
+      "type": "choice",
+      "instructions": "Choose the option that correctly answers the question in the state.",
+      "criteria": {
+        "A": "{option A}",
+        "B": "{option B}",
+        "C": "{option C}",
+        "D": "{option D}"
+      }
+    }
+  }
+}

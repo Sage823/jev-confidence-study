@@ -1,0 +1,6 @@
+vllm==0.10.2
+torch==2.8.0
+transformers==4.55.4
+numpy==2.2.6
+huggingface-hub==0.36.2
+tokenizers==0.21.4
