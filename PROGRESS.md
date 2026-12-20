@@ -1,6 +1,6 @@
 # Jev 与 Qwen3 置信度研究进度
 
-COMP4901B Group 5 · 2026-12-18（香港时间）
+COMP4901B Group 5 · Final Report V3
 
 **两轮正式实验和定量分析已完成。** 在五个基准上，Jev 的单次准确率最高，原始校准误差最低。对两个 Qwen3 模型，把采样从 5 次增加到 20 次，测试输出 token 约增至 4 倍，未观察到明确的投票准确率提升。若主要目标是投票准确率，当前证据支持优先采用 5 次预算。
 
@@ -8,7 +8,8 @@ COMP4901B Group 5 · 2026-12-18（香港时间）
 
 - [x] [补充结果](results/SUPPLEMENT.md)包括分箱敏感性、校准集定阈值、四种置信度信号和反序分析。已整理 [8 张论文插图](results/figures/figures.pdf)及可复算的汇总表。
 - [x] [资源用量](results/SUPPLEMENT.md#1-资源用量)已核对。正式采样使用 8 张 RTX 3090。两轮正式记录共计 11,974,878 个输入 token 和 43,417,720 个输出 token。
-- [ ] 完成最终研究报告，说明采样解析偏差、推理模式差异和其他限制，确认成员贡献，并核对复现说明与交付文件。
+- [x] V3 报告已整合同答题、共同错误、固定复核预算及温度校准分析，补充了采样偏差和局限性。见[分析与复现指南](analysis/README.md)。
+- [ ] 提交前补齐视频链接，确认成员实际贡献，核对最终 PDF 和代码包。
 
 ## 1. 固定答案与原生置信度
 
@@ -32,6 +33,12 @@ Jev 相对 Qwen3-32B 的准确率高 5.10 个百分点（95% 区间 3.96 至 6.2
 [分领域结果](results/full/three-models.csv) · [模型间配对区间](results/full/paired-intervals.csv)
 
 ![分领域固定答案表现](results/full/comparison.png)
+
+### V3 新增分析
+
+- **同答题**。三模型在 3,310 题上选择完全相同的选项，其中 195 题答错。各领域等权的准确率均为 92.55%。Jev、32B、8B 的 ECE 分别为 2.78%、6.17%、6.98%，AUROC 分别为 .877、.827、.754。该子集偏向容易题。[同答题结果](analysis/agreement.csv) · [配对区间](analysis/agreement_intervals.csv) · [图 1](results/figures/overview.pdf)
+- **共同错误**。三模型都答错的 321 题还包括 126 道选择了不同错项的题。各模型先从全部测试题中按领域选出最低置信度的 20%，合计 900 题。Jev、32B、8B 分别标出 180、127、110 道共同错误。[共同错误表](analysis/shared.csv)
+- **温度校准**。32B 的域内温度校准将 ECE 从 14.11% 降至 2.13%。900 个复核名额中 833 题不变，捕获错误从 394 增至 397。召回率变化为 +0.37 个百分点，配对 95% 区间为 [−0.96, 1.88]。[复核表](analysis/review.csv) · [差值区间](analysis/differences.csv) · [图 2](results/figures/changes.pdf)
 
 ## 2. 采样预算
 
@@ -70,7 +77,9 @@ Jev 相对 Qwen3-32B 的准确率高 5.10 个百分点（95% 区间 3.96 至 6.2
 
 ## 3. 如何复核
 
-公开仓库提供汇总表、图和[脚本](scripts/comparison/)。以下命令面向持有实验数据的成员。公开副本不含题目、逐题预测、原始生成、采样快照、密钥或权重。原实验基于提交 `2bd80a8`。在仓库根目录使用 Python 3.11，安装项目依赖、NumPy 和 Matplotlib，保留 Python 断言。
+使用公开汇总表运行 `python analysis/plot.py` 可以重绘图 1 和图 2。运行 `python scripts/comparison/paper_figures.py` 可以重绘图 3 及补充图。依赖见 [requirements.txt](analysis/requirements.txt)。
+
+以下命令面向持有实验数据的成员。公开副本不含题目、逐题预测、原始生成、采样快照、密钥或权重。实验基线 `2bd80a8` 与当前历史中的 `0dedffa` 文件树一致。在仓库根目录使用 Python 3.11，安装项目依赖、NumPy 和 Matplotlib，保留 Python 断言。
 
 固定答案分析需要 `data/frozen/all/items.jsonl` 及 `runs/{jev,q8,q32}-full/predictions.jsonl`。基础报告使用 200 次抽样，脚本另行计算上文的 5,000 次配对区间。
 

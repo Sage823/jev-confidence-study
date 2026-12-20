@@ -1,13 +1,35 @@
 # Jev and Qwen3 confidence study
 
-See [实验进度与结果 · 2026-12-18](PROGRESS.md) for the five-domain comparison
-of Jev 1.14.0, Qwen3-8B and Qwen3-32B, the 60,000-generation sampling study,
-limitations and remaining work. [Aggregate results](results/) and
-[analysis scripts](scripts/comparison/) accompany the summary.
+We compare Jev 1.14.0, Qwen3-32B and Qwen3-8B on 4,500 multiple-choice questions across five benchmarks. Jev's native confidence scores are better calibrated and identify a larger share of each model's errors at a 20% review budget. The calibration and ranking differences persist on the 3,310 items where all three models choose exactly the same answer.
 
-[Supplementary results and GPU / token usage](results/SUPPLEMENT.md) ·
-[Eight paper figures (PDF)](results/figures/figures.pdf) ·
-[Individual PDF and PNG files](results/figures/)
+| Metric | Jev | Qwen3-32B | Qwen3-8B |
+|---|---:|---:|---:|
+| Accuracy | 86.60% | 81.50% | 75.56% |
+| Native ECE | 3.10% | 14.11% | 20.65% |
+| Native correctness AUROC | .869 | .843 | .800 |
+| Error recall in 900 reviews | 57.98% | 49.00% | 40.63% |
+| ECE on identical answers | 2.78% | 6.17% | 6.98% |
+| AUROC on identical answers | .877 | .827 | .754 |
+
+Accuracy, ECE and AUROC average the five tasks equally. Recall pools errors across tasks. Agreement selects easier questions, so the last two rows describe a subset. Fitting a temperature per task lowers 32B's ECE to 2.13% but catches only three extra errors in the same 900 reviews.
+
+## Reproduce the report figures
+
+Run these commands from the repository root in a Python environment. They use the included aggregate tables and require no GPU, model weights or API credentials.
+
+```bash
+python -m pip install -r analysis/requirements.txt
+python analysis/plot.py
+python scripts/comparison/paper_figures.py
+```
+
+| Report result | Code | Output |
+|---|---|---|
+| Native confidence and identical answers | [agreement.py](analysis/agreement.py) and [plot.py](analysis/plot.py) | [Figure 1](results/figures/overview.pdf) |
+| Temperature scaling and fixed-budget review | [review.py](analysis/review.py) and [plot.py](analysis/plot.py) | [Figure 2](results/figures/changes.pdf) |
+| Voting and agreement by token budget | [paper_figures.py](scripts/comparison/paper_figures.py) | [Figure 3](results/figures/08-tokens.pdf) |
+
+[Analysis guide](analysis/README.md) explains how to recompute the tables and paired intervals from saved runs. [Experiment protocol and results](PROGRESS.md) cover the datasets, 60,000 reasoning samples, parsing checks and reproduction commands. [Resource accounting](results/SUPPLEMENT.md) covers GPU allocation, tokens and latency. The [eight supplementary figures](results/figures/figures.pdf) include the sampling plot.
 
 ## Earlier Laya study
 
@@ -125,8 +147,7 @@ Synthetic output is always labelled and is not empirical evidence.
 - The pinned Laya checkpoint warns that its `choice:11+` temperature is invalid.
   This study tests only binary and four-option choices, whose configured
   temperatures are valid.
-- The current first version evaluates Laya only. It cannot support a claim that
-  Laya outperforms Jev or Qwen.
+- The earlier Laya experiment evaluated Laya alone. The main Jev and Qwen3 comparison uses separate runs.
 
 ## Other model adapters
 
@@ -141,5 +162,4 @@ python -m jevstudy run-qwen --input data\all\items.jsonl `
 ```
 
 `run-jev` requires `TYPESAFE_API_KEY` and sends billable requests. Qwen requires
-model weights and suitable hardware. Experimental outputs and tuning logs stay
-outside Git; only source, tests and reproducibility instructions are tracked.
+model weights and suitable hardware. Raw responses and tuning logs stay outside Git. The repository includes aggregate tables and plots.
